@@ -1,11 +1,16 @@
-name: Build Android APK
+name: Build & Release Android APK
 
 on:
   push:
     branches: [ "main", "master" ]
+    tags:
+      - "v*"
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch: # Allows manual trigger from GitHub web UI
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -35,12 +40,23 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
-      - name: Build APK (Release)
-        run: flutter build apk --split-per-abi --android-skip-build-dependency-validation
+      - name: Build Universal Release APK
+        run: flutter build apk --release --android-skip-build-dependency-validation
+
+      - name: Prepare Release APK Filename
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/LearnBuddy-release.apk
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: learn-buddy-apk
-          path: build/app/outputs/flutter-apk/*.apk
+          path: build/app/outputs/flutter-apk/LearnBuddy-release.apk
           retention-days: 7
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            build/app/outputs/flutter-apk/LearnBuddy-release.apk
